@@ -1,14 +1,21 @@
 # Bulba Keyboard
 
-An open-source Android keyboard built with Kotlin.
+A small, offline-first Android keyboard prototype written in Kotlin.
 
-## Current features
+## Styles
+
+- **Material You 3** — soft rounded keys and lavender surfaces.
+- **Nothing** — monochrome keys with a red accent.
+- **Android 12** — light blue system-inspired palette.
+
+Choose a style in the app. The keyboard applies it the next time it is opened.
+
+## Features
 
 - English QWERTY and Russian ЙЦУКЕН layouts
-- Language toggle
-- Shift, backspace, space, punctuation and enter
-- Offline-first: no network permission, analytics, ads or telemetry
-- Minimal setup screen for enabling and selecting the input method
+- Language toggle, shift, backspace, space, punctuation and enter
+- No network permission, ads, analytics or telemetry
+- No third-party runtime dependencies
 
 ## Build
 
@@ -22,11 +29,9 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Install
 
-1. Install the APK.
-2. Open **Bulba Keyboard**.
-3. Enable it in system keyboard settings.
-4. Select it from the input method picker.
+1. Install the APK and open **Bulba Keyboard**.
+2. Select one of the three styles.
+3. Enable Bulba in system keyboard settings.
+4. Select Bulba from the input method picker.
 
-## Status
-
-Early prototype. Number/symbol layout, suggestions, autocorrect, accessibility polish and automated tests are not implemented yet.
+Early prototype: numeric/symbol layout, suggestions, autocorrect and automated tests are not implemented yet.
