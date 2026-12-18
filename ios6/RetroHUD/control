@@ -1,0 +1,9 @@
+Package: com.bulba.retrohud
+Name: RetroHUD
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Lightweight system HUD for legacy iOS 6 devices.
+Maintainer: Bulba
+Author: Bulba
+Section: Tweaks
+Depends: mobilesubstrate
