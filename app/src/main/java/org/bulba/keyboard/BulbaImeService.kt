@@ -15,13 +15,26 @@ class BulbaImeService : InputMethodService() {
     private var russian = false
     private var shifted = false
 
+    private data class Palette(
+        val background: Int, val key: Int, val special: Int,
+        val text: Int, val radius: Float, val gap: Int
+    )
+
+    private fun palette(): Palette = when (getSharedPreferences("bulba", MODE_PRIVATE)
+        .getString("keyboard_style", "md3")) {
+        "nothing" -> Palette(0xFF101010.toInt(), 0xFF242424.toInt(), 0xFFE53935.toInt(), Color.WHITE, 5f, 2)
+        "android12" -> Palette(0xFFDCE6F7.toInt(), 0xFFF8F9FF.toInt(), 0xFFC3D5F5.toInt(), 0xFF18243A.toInt(), 18f, 3)
+        else -> Palette(0xFFE7E0EC.toInt(), 0xFFFFF7FF.toInt(), 0xFFD0BCFF.toInt(), 0xFF1D192B.toInt(), 18f, 3)
+    }
+
     override fun onCreateInputView(): View = buildKeyboard()
 
     private fun buildKeyboard(): View {
+        val p = palette()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(5, 8, 5, 8)
-            setBackgroundColor(Color.rgb(28, 30, 34))
+            setBackgroundColor(p.background)
         }
         val rows = if (russian) listOf(
             listOf("й","ц","у","к","е","н","г","ш","щ","з","х"),
@@ -56,14 +69,15 @@ class BulbaImeService : InputMethodService() {
                     isAllCaps = false
                     textSize = if (key.length > 2) 12f else 18f
                     typeface = Typeface.DEFAULT
-                    setTextColor(Color.WHITE)
-                    background = rounded(if (key in listOf("⇧", "⌫", "↵", "🌐", "?123")) 0xFF59616D.toInt() else 0xFF3B414A.toInt())
+                    setTextColor(p.text)
+                    background = rounded(if (key in listOf("⇧", "⌫", "↵", "🌐", "?123")) p.special else p.key, p.radius)
                     setPadding(0, 0, 0, 0)
-                    minHeight = 48
+                    minHeight = 46
+                    stateListAnimator = null
                     setOnClickListener { handleKey(key) }
                 }
-                row.addView(button, LinearLayout.LayoutParams(0, if (index == 3) 52 else 50, weight).apply {
-                    setMargins(2, 3, 2, 3)
+                row.addView(button, LinearLayout.LayoutParams(0, if (index == 3) 50 else 48, weight).apply {
+                    setMargins(p.gap, 3, p.gap, 3)
                 })
             }
             root.addView(row)
@@ -71,9 +85,9 @@ class BulbaImeService : InputMethodService() {
         return root
     }
 
-    private fun rounded(color: Int) = GradientDrawable().apply {
+    private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
         setColor(color)
-        cornerRadius = 12f
+        cornerRadius = radius * resources.displayMetrics.density
     }
 
     private fun handleKey(key: String) {
