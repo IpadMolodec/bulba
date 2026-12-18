@@ -5,6 +5,6 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = RetroHUD
 RetroHUD_FILES = Tweak.xm
-RetroHUD_FRAMEWORKS = UIKit
+RetroHUD_FRAMEWORKS = UIKit QuartzCore
 
 include $(THEOS_MAKE_PATH)/tweak.mk
