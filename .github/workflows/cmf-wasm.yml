@@ -7,6 +7,7 @@ on:
       - "feature/**"
     paths:
       - ".github/workflows/cmf-wasm.yml"
+      - "app/**"
 
 permissions:
   contents: read
@@ -19,7 +20,7 @@ jobs:
       - name: Checkout Bulba
         uses: actions/checkout@v4
 
-      - name: Checkout CMF Watch Utils
+      - name: Checkout pinned CMF Watch Utils
         uses: actions/checkout@v4
         with:
           repository: fmctools/cmf-watch-utils
@@ -32,35 +33,56 @@ jobs:
         with:
           repository: ktock/qemu-wasm
           ref: 0ef7b4e2814b231705d8371dd7997f5b72e70baf
-          path: cmf-watch-utils/wasm-source
+          path: wasm-source
 
-      - name: Prepare build environment
+      - name: Test upstream browser sources
+        working-directory: cmf-watch-utils
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3
-          python3 cmf-watch-utils/emulator/web/prepare.py cmf-watch-utils/wasm-source
+          cc -Wall -Wextra -Werror emulator/tests/vg_path.c -lm -o /tmp/vg-path-test
+          /tmp/vg-path-test
+          node --test emulator/tests/*.mjs
+          node --input-type=module --check < emulator/web/watch.js
+
+      - name: Prepare watch machine in QEMU-WASM
+        run: python3 cmf-watch-utils/emulator/web/prepare.py wasm-source
 
       - name: Build Emscripten toolchain image
-        run: |
-          docker build -t bulba-cmf-wasm:local cmf-watch-utils/wasm-source
+        run: docker build -t bulba-cmf-wasm:local wasm-source
 
       - name: Compile QEMU WebAssembly
         run: |
           mkdir -p wasm-output
           docker run --name bulba-cmf-wasm \
-            -v "$PWD/cmf-watch-utils/wasm-source:/qemu" \
+            -v "$PWD/wasm-source:/qemu" \
             -v "$PWD/cmf-watch-utils/emulator/web:/recipe:ro" \
             bulba-cmf-wasm:local bash /recipe/build.sh
-          for file in qemu-system-arm qemu-system-arm.wasm qemu-system-arm.worker.js; do
-            docker cp "bulba-cmf-wasm:/build/$file" "wasm-output/$file"
-          done
-          test -s wasm-output/qemu-system-arm.wasm
-          du -h wasm-output/*
 
-      - name: Upload verified runtime
+      - name: Collect runtime and diagnostics
+        if: always()
+        run: |
+          for file in qemu-system-arm qemu-system-arm.wasm qemu-system-arm.worker.js build-profile.json config.log; do
+            docker cp "bulba-cmf-wasm:/build/$file" "wasm-output/$file" 2>/dev/null || true
+          done
+          docker cp bulba-cmf-wasm:/build/meson-logs wasm-output/meson-logs 2>/dev/null || true
+          ls -lah wasm-output || true
+
+      - name: Set up Python for browser smoke test
+        if: success()
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Boot synthetic guest in Chromium
+        if: success()
+        working-directory: cmf-watch-utils
+        timeout-minutes: 5
+        run: uv run --locked --with playwright==1.55.0 python emulator/smoke_browser.py ../wasm-output
+
+      - name: Upload QEMU-WASM runtime and build logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bulba-cmf-qemu-wasm
+          name: bulba-cmf-watch-3-pro-wasm
           path: wasm-output/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
