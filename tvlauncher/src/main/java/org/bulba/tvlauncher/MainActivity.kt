@@ -25,6 +25,7 @@ class MainActivity : Activity() {
         val title: String,
         val packageName: String,
         val activityName: String,
+        val category: String,
         val icon: android.graphics.drawable.Drawable
     )
 
@@ -139,9 +140,7 @@ class MainActivity : Activity() {
             })
         }
         appRail.post {
-            if (appRail.childCount > 0 && !hasWindowFocus().not()) {
-                appRail.getChildAt(0)?.requestFocus()
-            } else if (appRail.childCount > 0 && currentFocus == null) {
+            if (appRail.childCount > 0 && currentFocus == null) {
                 appRail.getChildAt(0)?.requestFocus()
             }
         }
@@ -162,7 +161,12 @@ class MainActivity : Activity() {
                 if (found.containsKey(key)) continue
                 val title = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
                 if (title.isEmpty()) continue
-                found[key] = TvApp(title, activity.packageName, activity.name, info.loadIcon(packageManager))
+                val category = if (query.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)) {
+                    Intent.CATEGORY_LEANBACK_LAUNCHER
+                } else {
+                    Intent.CATEGORY_LAUNCHER
+                }
+                found[key] = TvApp(title, activity.packageName, activity.name, category, info.loadIcon(packageManager))
             }
         }
         return found.values.sortedBy { it.title.lowercase(Locale.getDefault()) }
@@ -183,10 +187,12 @@ class MainActivity : Activity() {
             }
             setOnClickListener {
                 try {
-                    val launch = Intent(Intent.ACTION_MAIN).apply {
-                        component = android.content.ComponentName(app.packageName, app.activityName)
-                        addCategory(Intent.CATEGORY_LAUNCHER)
-                    }
+                    val launch = packageManager.getLaunchIntentForPackage(app.packageName)
+                        ?: Intent(Intent.ACTION_MAIN).apply {
+                            component = android.content.ComponentName(app.packageName, app.activityName)
+                            addCategory(app.category)
+                        }
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(launch)
                 } catch (_: Exception) {
                     Toast.makeText(this@MainActivity, "Не удалось запустить ${app.title}", Toast.LENGTH_SHORT).show()
