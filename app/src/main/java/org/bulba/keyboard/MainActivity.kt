@@ -36,7 +36,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         })
         root.addView(TextView(this).apply {
-            text = "Лёгкая клавиатура без рекламы и телеметрии"
+            text = "Клавиатура и эмулятор CMF Watch 3 Pro"
             textSize = 14f
             setTextColor(0xFF625D67.toInt())
             gravity = Gravity.CENTER
@@ -86,9 +86,16 @@ class MainActivity : Activity() {
         }
 
         root.addView(Button(this).apply {
+            text = "Открыть эмулятор CMF Watch 3 Pro"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, WatchEmulatorActivity::class.java))
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+
+        root.addView(Button(this).apply {
             text = "Включить клавиатуру"
             setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 22 })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         root.addView(Button(this).apply {
             text = "Выбрать Bulba"
             setOnClickListener {
