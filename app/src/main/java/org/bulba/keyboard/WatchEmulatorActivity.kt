@@ -82,12 +82,12 @@ class WatchEmulatorActivity : Activity() {
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    progress.visibility = View.VISIBLE
+                    progress.setVisibility(View.VISIBLE)
                     status.text = "Подключение к CMF Watch Utils…"
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    progress.visibility = View.GONE
+                    progress.setVisibility(View.GONE)
                     status.text = "Страница загружена. Если часы не запускаются, открой в Chrome через кнопку «Браузер»."
                 }
 
@@ -97,7 +97,7 @@ class WatchEmulatorActivity : Activity() {
                     error: android.webkit.WebResourceError?
                 ) {
                     if (request?.isForMainFrame == true) {
-                        progress.visibility = View.GONE
+                        progress.setVisibility(View.GONE)
                         status.text = "Не удалось загрузить эмулятор. Проверь интернет и обнови страницу."
                         Toast.makeText(this@WatchEmulatorActivity, "Ошибка загрузки эмулятора", Toast.LENGTH_LONG).show()
                     }
