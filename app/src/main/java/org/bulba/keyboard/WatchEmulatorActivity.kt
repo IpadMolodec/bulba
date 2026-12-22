@@ -24,7 +24,6 @@ import android.widget.Toast
  */
 class WatchEmulatorActivity : Activity() {
     private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
     private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,10 +63,6 @@ class WatchEmulatorActivity : Activity() {
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
 
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        progress.isIndeterminate = true
-        root.addView(progress, LinearLayout.LayoutParams(-1, 3))
-
         webView = WebView(this).apply {
             setBackgroundColor(Color.rgb(15, 15, 15))
             settings.javaScriptEnabled = true
@@ -92,12 +87,10 @@ class WatchEmulatorActivity : Activity() {
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    progress.setVisibility(View.VISIBLE)
                     status.text = "Подключение к CMF Watch Utils…"
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    progress.setVisibility(View.GONE)
                     status.text = "Страница загружена. Если часы не запускаются, открой в Chrome через кнопку «Браузер»."
                 }
 
@@ -107,8 +100,7 @@ class WatchEmulatorActivity : Activity() {
                     error: android.webkit.WebResourceError?
                 ) {
                     if (request?.isForMainFrame == true) {
-                        progress.setVisibility(View.GONE)
-                        status.text = "Не удалось загрузить эмулятор. Проверь интернет и обнови страницу."
+                            status.text = "Не удалось загрузить эмулятор. Проверь интернет и обнови страницу."
                         Toast.makeText(this@WatchEmulatorActivity, "Ошибка загрузки эмулятора", Toast.LENGTH_LONG).show()
                     }
                 }
