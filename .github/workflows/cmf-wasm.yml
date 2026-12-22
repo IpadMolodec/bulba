@@ -1,0 +1,66 @@
+name: CMF emulator WASM runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feature/**"
+    paths:
+      - ".github/workflows/cmf-wasm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-runtime:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Bulba
+        uses: actions/checkout@v4
+
+      - name: Checkout CMF Watch Utils
+        uses: actions/checkout@v4
+        with:
+          repository: fmctools/cmf-watch-utils
+          ref: d64b763f226ff96d052d0ef83112d7234d69f875
+          path: cmf-watch-utils
+          lfs: false
+
+      - name: Checkout pinned QEMU-WASM source
+        uses: actions/checkout@v4
+        with:
+          repository: ktock/qemu-wasm
+          ref: 0ef7b4e2814b231705d8371dd7997f5b72e70baf
+          path: cmf-watch-utils/wasm-source
+
+      - name: Prepare build environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends docker.io python3
+          python3 cmf-watch-utils/emulator/web/prepare.py cmf-watch-utils/wasm-source
+
+      - name: Build Emscripten toolchain image
+        run: |
+          docker build -t bulba-cmf-wasm:local cmf-watch-utils/wasm-source
+
+      - name: Compile QEMU WebAssembly
+        run: |
+          mkdir -p wasm-output
+          docker run --name bulba-cmf-wasm \
+            -v "$PWD/cmf-watch-utils/wasm-source:/qemu" \
+            -v "$PWD/cmf-watch-utils/emulator/web:/recipe:ro" \
+            bulba-cmf-wasm:local bash /recipe/build.sh
+          for file in qemu-system-arm qemu-system-arm.wasm qemu-system-arm.worker.js; do
+            docker cp "bulba-cmf-wasm:/build/$file" "wasm-output/$file"
+          done
+          test -s wasm-output/qemu-system-arm.wasm
+          du -h wasm-output/*
+
+      - name: Upload verified runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: bulba-cmf-qemu-wasm
+          path: wasm-output/
+          if-no-files-found: error
+          retention-days: 14
