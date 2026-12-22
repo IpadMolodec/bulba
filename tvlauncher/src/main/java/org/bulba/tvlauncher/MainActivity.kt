@@ -140,7 +140,7 @@ class MainActivity : Activity() {
             })
         }
         appRail.post {
-            if (appRail.childCount > 0 && currentFocus == null) {
+            if (appRail.childCount > 0) {
                 appRail.getChildAt(0)?.requestFocus()
             }
         }
