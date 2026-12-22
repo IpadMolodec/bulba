@@ -1,6 +1,8 @@
 package org.bulba.tvlauncher
 
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -8,6 +10,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -16,20 +20,19 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity() {
-    private data class TvApp(val name: String, val pkg: String, val color: String, val glyph: String)
-    private val apps = listOf(
-        TvApp("YouTube", "com.google.android.youtube.tv", "#E53935", "▶"),
-        TvApp("Netflix", "com.netflix.ninja", "#B20710", "N"),
-        TvApp("Prime Video", "com.amazon.amazonvideo.livingroom", "#1687D9", "prime"),
-        TvApp("Plex", "com.plexapp.android", "#D6A52A", "P"),
-        TvApp("Настройки", "com.android.tv.settings", "#52677D", "⚙")
-    )
+    private data class TvApp(val name: String, val packageName: String, val launchIntent: Intent, val icon: android.graphics.drawable.Drawable)
+    private lateinit var rail: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         buildHome()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::rail.isInitialized) populateApps()
     }
 
     private fun buildHome() {
@@ -60,15 +63,52 @@ class MainActivity : Activity() {
             text = "ПРИЛОЖЕНИЯ"; setTextColor(0xFF9BA8B5.toInt()); textSize = 12f
             letterSpacing = .14f; setPadding(0, dp(42), 0, dp(14))
         })
-        val rail = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        apps.forEachIndexed { index, app -> rail.addView(appTile(app, index)) }
-        root.addView(rail)
+        val scroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFocusable = false
+        }
+        rail = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        scroller.addView(rail)
+        root.addView(scroller)
         root.addView(TextView(this).apply {
             text = "◀  ▶  Навигация     OK  Открыть"
             setTextColor(0xFF687785.toInt()); textSize = 12f; setPadding(0, dp(38), 0, 0)
         })
         setContentView(root)
+        populateApps()
+    }
+
+    private fun populateApps() {
+        rail.removeAllViews()
+        val apps = discoverApps()
+        if (apps.isEmpty()) {
+            rail.addView(TextView(this).apply {
+                text = "Нет доступных приложений"; setTextColor(Color.LTGRAY); textSize = 16f
+            })
+            return
+        }
+        apps.forEachIndexed { index, app -> rail.addView(appTile(app, index)) }
         rail.getChildAt(0)?.requestFocus()
+    }
+
+    private fun discoverApps(): List<TvApp> {
+        val leanback = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        val regular = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val found = LinkedHashMap<String, TvApp>()
+        fun collect(query: Intent) {
+            val matches: List<ResolveInfo> = packageManager.queryIntentActivities(query, 0)
+            matches.forEach { info ->
+                val activityInfo = info.activityInfo ?: return@forEach
+                val pkg = activityInfo.packageName
+                if (pkg == packageName || found.containsKey(pkg)) return@forEach
+                val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return@forEach
+                val label = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
+                if (label.isNotEmpty()) found[pkg] = TvApp(label, pkg, launch, info.loadIcon(packageManager))
+            }
+        }
+        collect(leanback)
+        collect(regular)
+        return found.values.sortedBy { it.name.lowercase(Locale.getDefault()) }
     }
 
     private fun appTile(app: TvApp, index: Int): View {
@@ -79,17 +119,18 @@ class MainActivity : Activity() {
             background = tileBackground(false)
             setOnFocusChangeListener { v, focused ->
                 v.background = tileBackground(focused)
-                v.scaleX = if (focused) 1.07f else 1f
-                v.scaleY = if (focused) 1.07f else 1f
+                v.animate().scaleX(if (focused) 1.07f else 1f).scaleY(if (focused) 1.07f else 1f)
+                    .setDuration(130).start()
             }
-            setOnClickListener { launch(app) }
+            setOnClickListener {
+                try { startActivity(app.launchIntent) }
+                catch (_: Exception) { Toast.makeText(this@MainActivity, "Не удалось открыть приложение", Toast.LENGTH_SHORT).show() }
+            }
         }
-        tile.addView(TextView(this).apply {
-            text = app.glyph; textSize = if (app.glyph.length > 2) 22f else 34f
-            setTextColor(Color.WHITE); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(app.color)); cornerRadius = dp(15).toFloat()
-            }
+        tile.addView(ImageView(this).apply {
+            setImageDrawable(app.icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = app.name
         }, LinearLayout.LayoutParams(dp(82), dp(66)))
         tile.addView(TextView(this).apply {
             text = app.name; textSize = 12f; gravity = Gravity.CENTER
@@ -107,15 +148,10 @@ class MainActivity : Activity() {
         if (focused) setStroke(dp(2), Color.WHITE)
     }
 
-    private fun launch(app: TvApp) {
-        val intent = packageManager.getLaunchIntentForPackage(app.pkg)
-        if (intent != null) startActivity(intent)
-        else Toast.makeText(this, "Приложение не установлено", Toast.LENGTH_SHORT).show()
-    }
-
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_HOME) return true
         return super.onKeyDown(keyCode, event)
     }
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
