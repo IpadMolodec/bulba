@@ -1,7 +1,7 @@
 name: Android build
 on:
   push:
-    branches: [main]
+    branches: [main, tizen5-launcher]
   pull_request:
   workflow_dispatch:
 
@@ -17,10 +17,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+      - name: Build debug APKs
         run: gradle assembleDebug
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: bulba-keyboard-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: bulba-android-debug
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            tvlauncher/build/outputs/apk/debug/*.apk
