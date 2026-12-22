@@ -78,9 +78,19 @@ class WatchEmulatorActivity : Activity() {
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             settings.allowFileAccess = false
-            settings.allowContentAccess = true
+            settings.allowContentAccess = false
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val uri = request?.url ?: return false
+                    if (uri.scheme == "https" && uri.host == "cmf.arnv.dev") return false
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    return true
+                }
+
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     progress.setVisibility(View.VISIBLE)
                     status.text = "Подключение к CMF Watch Utils…"
