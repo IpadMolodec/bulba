@@ -2,6 +2,8 @@ package org.bulba.keyboard
 
 import android.app.Activity
 import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebChromeClient
@@ -45,6 +47,12 @@ class WatchEmulatorActivity : Activity() {
             text = "  CMF Watch 3 Pro"
             textSize = 18f
             setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(Button(this).apply {
+            text = "Браузер"
+            setOnClickListener {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(EMULATOR_URL)))
+            }
         })
         root.addView(toolbar, LinearLayout.LayoutParams(-1, -2))
 
@@ -80,7 +88,7 @@ class WatchEmulatorActivity : Activity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     progress.visibility = View.GONE
-                    status.text = "Эмулятор загружен. Нажми Boot stock на странице часов."
+                    status.text = "Страница загружена. Если часы не запускаются, открой в Chrome через кнопку «Браузер»."
                 }
 
                 override fun onReceivedError(
