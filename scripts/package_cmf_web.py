@@ -32,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--upstream-root", type=Path, required=True)
     parser.add_argument("--runtime", type=Path, required=True)
+    parser.add_argument("--qemu-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -85,6 +86,9 @@ def main():
     # Preserve required upstream license and source revision notices.
     for candidate, destination in (
         (root / "LICENSE", args.output / "LICENSE-AGPL-3.0"),
+        (args.qemu_root / "COPYING", args.output / "QEMU-COPYING"),
+        (args.qemu_root / "COPYING.LIB", args.output / "QEMU-COPYING.LIB"),
+        (args.qemu_root / "LICENSE", args.output / "QEMU-LICENSE"),
         (root / "NOTICE", args.output / "UPSTREAM-NOTICE"),
     ):
         if candidate.is_file():
@@ -92,6 +96,8 @@ def main():
     (args.output / "BUILD-INFO.txt").write_text(
         "CMF Watch Utils: d64b763f226ff96d052d0ef83112d7234d69f875\n"
         "QEMU-WASM: 0ef7b4e2814b231705d8371dd7997f5b72e70baf\n"
+        "Sources: https://github.com/fmctools/cmf-watch-utils/tree/d64b763f226ff96d052d0ef83112d7234d69f875\n"
+        "         https://github.com/ktock/qemu-wasm/tree/0ef7b4e2814b231705d8371dd7997f5b72e70baf\n"
         "Profile: wp3-stock (runtime only; no stock firmware/flash fixtures bundled)\n",
         encoding="utf-8",
     )
