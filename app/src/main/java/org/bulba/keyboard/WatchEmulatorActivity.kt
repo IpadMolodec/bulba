@@ -1,26 +1,25 @@
 package org.bulba.keyboard
 
 import android.app.Activity
-import android.graphics.Color
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.view.View
+import android.view.Gravity
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
-import android.widget.Toast
+import java.io.IOException
+import java.net.URLConnection
 
 /**
- * Hosts the community CMF Watch 3 Pro browser emulator.
- *
- * The stock firmware is provided by the emulator project at runtime; this app
- * does not redistribute Nothing/CMF firmware binaries.
+ * Runs the bundled CMF Watch 3 Pro QEMU-WASM browser build from APK assets.
+ * Stock firmware and flash fixtures are deliberately not redistributed.
  */
 class WatchEmulatorActivity : Activity() {
     private lateinit var webView: WebView
@@ -35,7 +34,7 @@ class WatchEmulatorActivity : Activity() {
         }
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(12, 8, 12, 8)
         }
         toolbar.addView(Button(this).apply {
@@ -43,20 +42,14 @@ class WatchEmulatorActivity : Activity() {
             setOnClickListener { finish() }
         })
         toolbar.addView(TextView(this).apply {
-            text = "  CMF Watch 3 Pro"
-            textSize = 18f
+            text = "  CMF Watch 3 Pro · WASM"
+            textSize = 16f
             setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        toolbar.addView(Button(this).apply {
-            text = "Браузер"
-            setOnClickListener {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(EMULATOR_URL)))
-            }
-        })
         root.addView(toolbar, LinearLayout.LayoutParams(-1, -2))
 
         status = TextView(this).apply {
-            text = "Загрузка эмулятора и виртуальной прошивки…"
+            text = "Запуск встроенного эмулятора…"
             textSize = 12f
             setTextColor(Color.LTGRAY)
             setPadding(16, 4, 16, 8)
@@ -74,24 +67,57 @@ class WatchEmulatorActivity : Activity() {
             settings.setSupportMultipleWindows(false)
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    val uri = request?.url ?: return null
+                    if (uri.scheme != "https" || uri.host != APP_ASSET_HOST) return null
+                    val prefix = "/cmf-emulator/"
+                    if (!uri.path.orEmpty().startsWith(prefix)) return notFound()
+                    val relative = uri.path!!.removePrefix("/")
+                    if (relative.split('/').any { it == ".." || it.isEmpty() }) return notFound()
+                    return try {
+                        val stream = assets.open(relative)
+                        val mime = when (relative.substringAfterLast('.', "").lowercase()) {
+                            "html" -> "text/html"
+                            "js", "mjs" -> "text/javascript"
+                            "css" -> "text/css"
+                            "wasm" -> "application/wasm"
+                            "json", "map" -> "application/json"
+                            "svg" -> "image/svg+xml"
+                            "png" -> "image/png"
+                            "webp" -> "image/webp"
+                            "jpg", "jpeg" -> "image/jpeg"
+                            "bin", "zip" -> "application/octet-stream"
+                            else -> URLConnection.guessContentTypeFromName(relative) ?: "application/octet-stream"
+                        }
+                        WebResourceResponse(mime, "UTF-8", 200, "OK", isolationHeaders(), stream)
+                    } catch (_: IOException) {
+                        notFound()
+                    }
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?
                 ): Boolean {
                     val uri = request?.url ?: return false
-                    if (uri.scheme == "https" && uri.host == "cmf.arnv.dev") return false
+                    if (uri.scheme == "https" && uri.host == APP_ASSET_HOST) return false
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     return true
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    status.text = "Подключение к CMF Watch Utils…"
+                    status.text = "Загружается локальный QEMU-WASM…"
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    status.text = "Страница загружена. Если часы не запускаются, открой в Chrome через кнопку «Браузер»."
+                    status.text = "Движок встроен в APK. Для загрузки часов нужны совместимые файлы прошивки и flash."
                 }
 
                 override fun onReceivedError(
@@ -100,23 +126,30 @@ class WatchEmulatorActivity : Activity() {
                     error: android.webkit.WebResourceError?
                 ) {
                     if (request?.isForMainFrame == true) {
-                            status.text = "Не удалось загрузить эмулятор. Проверь интернет и обнови страницу."
-                        Toast.makeText(this@WatchEmulatorActivity, "Ошибка загрузки эмулятора", Toast.LENGTH_LONG).show()
+                        status.text = "Не удалось открыть встроенный эмулятор. Проверь комплект APK."
                     }
                 }
             }
-            loadUrl(EMULATOR_URL)
+            loadUrl(LOCAL_EMULATOR_URL)
         }
         root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
 
+    private fun isolationHeaders(): Map<String, String> = mapOf(
+        "Cross-Origin-Opener-Policy" to "same-origin",
+        "Cross-Origin-Embedder-Policy" to "require-corp",
+        "Cross-Origin-Resource-Policy" to "same-origin",
+        "Cache-Control" to "no-store"
+    )
+
+    private fun notFound() = WebResourceResponse(
+        "text/plain", "UTF-8", 404, "Not Found", isolationHeaders(), null
+    )
+
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
+        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
+        else super.onBackPressed()
     }
 
     override fun onDestroy() {
@@ -128,6 +161,8 @@ class WatchEmulatorActivity : Activity() {
     }
 
     companion object {
-        private const val EMULATOR_URL = "https://cmf.arnv.dev/emulator/watch-pro-3/"
+        private const val APP_ASSET_HOST = "appassets.androidplatform.net"
+        private const val LOCAL_EMULATOR_URL =
+            "https://appassets.androidplatform.net/cmf-emulator/emulator/watch-pro-3/index.html"
     }
 }
