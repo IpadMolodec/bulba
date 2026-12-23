@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/cmf-wasm.yml"
       - "app/**"
+      - "scripts/**"
 
 permissions:
   contents: read
@@ -77,6 +78,35 @@ jobs:
         working-directory: cmf-watch-utils
         timeout-minutes: 5
         run: uv run --locked --with playwright==1.55.0 python emulator/smoke_browser.py ../wasm-output
+
+      - name: Package embedded Watch 3 Pro web runtime
+        run: |
+          python3 scripts/package_cmf_web.py \
+            --upstream-root cmf-watch-utils \
+            --runtime wasm-output \
+            --output app/src/main/assets/cmf-emulator
+
+      - name: Set up Java for Android APK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK with embedded QEMU-WASM
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload embedded Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bulba-cmf-watch-3-pro-embedded-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload QEMU-WASM runtime and build logs
         if: always()
