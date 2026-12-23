@@ -84,6 +84,7 @@ jobs:
           python3 scripts/package_cmf_web.py \
             --upstream-root cmf-watch-utils \
             --runtime wasm-output \
+            --qemu-root wasm-source \
             --output app/src/main/assets/cmf-emulator
 
       - name: Set up Java for Android APK
