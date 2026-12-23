@@ -23,7 +23,7 @@ RUNTIME = (
     ("qemu-system-arm.worker.js", "qemu-system-arm.worker.js"),
 )
 TOOLS = (
-    ("cmf_watch_utils", ("cmf_watch_utils/emu/image.py", "cmf_watch_utils/emu/profiles.py")),
+    ("src", ("cmf_watch_utils/emu/image.py", "cmf_watch_utils/emu/profiles.py")),
     ("tooling/src", ("fwkit/aota.py", "fwkit/sdfs.py")),
 )
 
